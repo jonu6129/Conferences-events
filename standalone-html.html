@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Conference Contacts</title>
+<meta name="description" content="Manage your conference contacts, notes, and follow-ups" />
+
+<!-- iOS PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Contacts" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="color-scheme" content="dark" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: { colors: { slate: { 750: '#293548' } } } }
+  }
+</script>
+
+<style>
+  html, body, #root {
+    margin: 0; padding: 0;
+    min-height: 100vh; min-height: 100dvh;
+    background: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    color: #f1f5f9;
+  }
+  input, textarea, select { font-size: 16px !important; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  button { -webkit-tap-highlight-color: transparent; }
+</style>
+
+<!-- React via CDN -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+/* ============ INLINE SVG ICONS ============ */
+const Icon = ({ d, size = 20, className = '', stroke = 2 }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+       fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round"
+       className={className}>{d}</svg>
+);
+const Calendar = (p) => <Icon {...p} d={<><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>} />;
+const Plus = (p) => <Icon {...p} d={<><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>} />;
+const Users = (p) => <Icon {...p} d={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>} />;
+const ArrowLeft = (p) => <Icon {...p} d={<><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>} />;
+const Camera = (p) => <Icon {...p} d={<><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></>} />;
+const Mic = (p) => <Icon {...p} d={<><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></>} />;
+const MicOff = (p) => <Icon {...p} d={<><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></>} />;
+const Download = (p) => <Icon {...p} d={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>} />;
+const Trash2 = (p) => <Icon {...p} d={<><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>} />;
+const Check = (p) => <Icon {...p} d={<polyline points="20 6 9 17 4 12"/>} />;
+const Search = (p) => <Icon {...p} d={<><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>} />;
+const Phone = (p) => <Icon {...p} d={<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>} />;
+const Mail = (p) => <Icon {...p} d={<><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></>} />;
+const Briefcase = (p) => <Icon {...p} d={<><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></>} />;
+const FileText = (p) => <Icon {...p} d={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></>} />;
+const CheckSquare = (p) => <Icon {...p} d={<><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>} />;
+const Square = (p) => <Icon {...p} d={<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>} />;
+const X = (p) => <Icon {...p} d={<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>} />;
+const Edit2 = (p) => <Icon {...p} d={<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>} />;
+const Loader = (p) => <Icon {...p} d={<><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></>} />;
+const Tag = (p) => <Icon {...p} d={<><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></>} />;
+const Copy = (p) => <Icon {...p} d={<><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></>} />;
+const ChevronLeft = (p) => <Icon {...p} d={<polyline points="15 18 9 12 15 6"/>} />;
+const ChevronRight = (p) => <Icon {...p} d={<polyline points="9 18 15 12 9 6"/>} />;
+const CopyPlus = (p) => <Icon {...p} d={<><path d="M15 12v6"/><path d="M12 15h6"/><rect x="8" y="8" width="14" height="14" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></>} />;
+
+/* ============ STORAGE LAYER ============ */
+const STORAGE_PREFIX = 'confApp:';
+const storage = {
+  async get(key) {
+    try {
+      const value = localStorage.getItem(STORAGE_PREFIX + key);
+      return value !== null ? { key, value } : null;
+    } catch (e) { return null; }
+  },
+  async set(key, value) {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + key, value);
+      return { key, value };
+    } catch (e) {
+      if (e.name === 'QuotaExceededError' || e.code === 22) {
+        alert('Storage is full. Please delete some events or photos to free up space.');
+      }
+      return null;
+    }
+  },
+  async delete(key) {
+    try { localStorage.removeItem(STORAGE_PREFIX + key); return { key, deleted: true }; }
+    catch (e) { return null; }
+  },
+  async list(prefix = '') {
+    try {
+      const fullPrefix = STORAGE_PREFIX + prefix;
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(fullPrefix)) keys.push(k.substring(STORAGE_PREFIX.length));
+      }
+      return { keys };
+    } catch (e) { return { keys: [] }; }
+  },
+};
+
+/* ============ DATE UTILITIES ============ */
+function formatISO(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function parseISO(v) {
+  if (!v) return null;
+  const [y, m, d] = v.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function isSameDay(a, b) {
+  return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+function formatDateDisplay(v) {
+  if (!v) return '';
+  return parseISO(v).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function formatEventDate(event) {
+  if (!event.date) return '';
+  const start = parseISO(event.date);
+  const startStr = start.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  if (!event.endDate) return startStr;
+  const end = parseISO(event.endDate);
+  if (start.getFullYear() === end.getFullYear()) {
+    if (start.getMonth() === end.getMonth()) {
+      const month = start.toLocaleDateString('en-US', { month: 'long' });
+      return `${month} ${start.getDate()}–${end.getDate()}, ${start.getFullYear()}`;
+    }
+    const startShort = start.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    const endShort = end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    return `${startShort} – ${endShort}, ${start.getFullYear()}`;
+  }
+  const endStr = end.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  return `${startStr} – ${endStr}`;
+}
+function getPresetDates() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const thisWeek = new Date(today);
+  const daysToSun = (7 - today.getDay()) % 7;
+  thisWeek.setDate(today.getDate() + (daysToSun === 0 ? 0 : daysToSun));
+  const nextWeek = new Date(thisWeek);
+  nextWeek.setDate(thisWeek.getDate() + 7);
+  const twoWeeks = new Date(today);
+  twoWeeks.setDate(today.getDate() + 14);
+  const thirtyDays = new Date(today);
+  thirtyDays.setDate(today.getDate() + 30);
+  return [
+    { label: 'Today', date: formatISO(today) },
+    { label: 'This Week', date: formatISO(thisWeek) },
+    { label: 'Next Week', date: formatISO(nextWeek) },
+    { label: 'In 2 Weeks', date: formatISO(twoWeeks) },
+    { label: 'In 30 Days', date: formatISO(thirtyDays) },
+  ];
+}
+
+/* ============ TAG SYSTEM ============ */
+const TAG_PALETTE = [
+  { name: 'Met Previously', color: 'teal' },
+  { name: 'Hot Lead', color: 'red' },
+  { name: 'Warm Lead', color: 'amber' },
+  { name: 'Cold Lead', color: 'blue' },
+  { name: 'Partner', color: 'purple' },
+  { name: 'Investor', color: 'green' },
+  { name: 'Customer', color: 'teal' },
+  { name: 'Vendor', color: 'slate' },
+  { name: 'Follow Up Q1', color: 'pink' },
+  { name: 'Follow Up Q2', color: 'pink' },
+  { name: 'Follow Up Q3', color: 'pink' },
+  { name: 'Follow Up Q4', color: 'pink' },
+  { name: 'Introduction', color: 'indigo' },
+  { name: 'Key Contact', color: 'amber' },
+];
+const TAG_COLORS = {
+  red: 'bg-red-500/20 text-red-300 border-red-500/40',
+  amber: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+  blue: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+  purple: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+  green: 'bg-green-500/20 text-green-300 border-green-500/40',
+  teal: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
+  slate: 'bg-slate-500/20 text-slate-300 border-slate-500/40',
+  pink: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
+  indigo: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+};
+function getTagColor(tagName) {
+  const predefined = TAG_PALETTE.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+  return TAG_COLORS[predefined?.color || 'slate'];
+}
+
+/* ============ DATE PICKER ============ */
+function DatePicker({ value, onChange, minDate, placeholder = 'Pick a date', allowClear = false, showPresets = false }) {
+  const [open, setOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState(() => {
+    const d = value ? parseISO(value) : new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const ref = useRef(null);
+  useEffect(() => {
+    if (value) { const d = parseISO(value); setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }
+  }, [value]);
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const daysInMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
+  const firstDayOfWeek = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay();
+  const today = new Date(); today.setHours(0,0,0,0);
+  const selectedDate = value ? parseISO(value) : null;
+  const minDateObj = minDate ? parseISO(minDate) : null;
+
+  const selectDay = (day) => {
+    const d = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), day);
+    onChange(formatISO(d)); setOpen(false);
+  };
+  const selectPreset = (date) => {
+    onChange(date);
+    const d = parseISO(date);
+    setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+    setOpen(false);
+  };
+
+  const cells = [];
+  for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  const presets = showPresets ? getPresetDates() : [];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={() => setOpen(!open)}
+        className="w-full bg-slate-900 border border-slate-700 hover:border-slate-600 rounded-lg px-3 py-2 text-left text-white focus:outline-none focus:border-blue-500 flex items-center justify-between">
+        <span className={value ? '' : 'text-slate-500'}>
+          {value ? formatDateDisplay(value) : placeholder}
+        </span>
+        <div className="flex items-center gap-1">
+          {allowClear && value && (
+            <span role="button" tabIndex={0}
+              onClick={(e) => { e.stopPropagation(); onChange(''); }}
+              className="text-slate-500 hover:text-red-400 p-0.5 cursor-pointer">
+              <X size={16} />
+            </span>
+          )}
+          <Calendar size={16} className="text-slate-500" />
+        </div>
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-3 w-72 right-0 sm:left-0 sm:right-auto">
+          {showPresets && (
+            <div className="mb-3 pb-3 border-b border-slate-700">
+              <p className="text-xs text-slate-500 uppercase tracking-wide mb-2">Quick Pick</p>
+              <div className="flex flex-wrap gap-1.5">
+                {presets.map(p => {
+                  const isActive = value === p.date;
+                  return (
+                    <button key={p.label} type="button" onClick={() => selectPreset(p.date)}
+                      className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${isActive ? 'bg-blue-500/30 text-blue-200 border-blue-500/60' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}`}>
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex items-center justify-between mb-3">
+            <button type="button" onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))} className="p-1.5 hover:bg-slate-700 rounded text-slate-300"><ChevronLeft size={16}/></button>
+            <div className="flex items-center gap-2">
+              <select value={viewMonth.getMonth()} onChange={(e) => setViewMonth(new Date(viewMonth.getFullYear(), parseInt(e.target.value), 1))} className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-white">
+                {['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => (<option key={m} value={i}>{m}</option>))}
+              </select>
+              <select value={viewMonth.getFullYear()} onChange={(e) => setViewMonth(new Date(parseInt(e.target.value), viewMonth.getMonth(), 1))} className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-white">
+                {Array.from({ length: 21 }, (_, i) => today.getFullYear() - 5 + i).map(y => (<option key={y} value={y}>{y}</option>))}
+              </select>
+            </div>
+            <button type="button" onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))} className="p-1.5 hover:bg-slate-700 rounded text-slate-300"><ChevronRight size={16}/></button>
+          </div>
+          <div className="grid grid-cols-7 gap-1 mb-1">
+            {['S','M','T','W','T','F','S'].map((d, i) => (<div key={i} className="text-center text-xs text-slate-500 font-medium py-1">{d}</div>))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {cells.map((day, i) => {
+              if (day === null) return <div key={i} />;
+              const cellDate = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), day);
+              const isSelected = isSameDay(cellDate, selectedDate);
+              const isTodayCell = isSameDay(cellDate, today);
+              const isDisabled = minDateObj && cellDate < minDateObj;
+              return (
+                <button key={i} type="button" disabled={isDisabled} onClick={() => selectDay(day)}
+                  className={`aspect-square rounded text-sm font-medium transition-colors ${isSelected ? 'bg-blue-500 text-white' : isDisabled ? 'text-slate-700 cursor-not-allowed' : isTodayCell ? 'bg-slate-700 text-blue-300 hover:bg-slate-600' : 'text-slate-300 hover:bg-slate-700'}`}>
+                  {day}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex justify-between mt-3 pt-3 border-t border-slate-700">
+            <button type="button" onClick={() => selectPreset(formatISO(today))} className="text-xs text-blue-400 hover:text-blue-300 font-medium">Today</button>
+            <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-400 hover:text-slate-200">Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============ DATE RANGE PICKER ============ */
+function DateRangePicker({ startValue, endValue, onChange, placeholder = 'Pick dates' }) {
+  const [open, setOpen] = useState(false);
+  const [selectingEnd, setSelectingEnd] = useState(false);
+  const [hoverDate, setHoverDate] = useState(null);
+  const [viewMonth, setViewMonth] = useState(() => {
+    const d = startValue ? parseISO(startValue) : new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) { setOpen(false); setSelectingEnd(false); setHoverDate(null); } };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const startDate = startValue ? parseISO(startValue) : null;
+  const endDate = endValue ? parseISO(endValue) : null;
+  const daysInMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
+  const firstDayOfWeek = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay();
+
+  const selectDay = (day) => {
+    const d = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), day);
+    const iso = formatISO(d);
+    if (!selectingEnd) {
+      onChange({ start: iso, end: '' });
+      setSelectingEnd(true);
+    } else {
+      if (startDate && d < startDate) {
+        onChange({ start: iso, end: '' });
+        setSelectingEnd(true);
+      } else {
+        onChange({ start: startValue, end: iso });
+        setSelectingEnd(false);
+        setOpen(false);
+      }
+      setHoverDate(null);
+    }
+  };
+
+  const isInRange = (d) => {
+    if (!startDate) return false;
+    if (endDate) return d > startDate && d < endDate;
+    if (selectingEnd && hoverDate && hoverDate > startDate) return d > startDate && d < hoverDate;
+    return false;
+  };
+  const isRangeEnd = (d) => {
+    if (endDate) return isSameDay(d, endDate);
+    if (selectingEnd && hoverDate && hoverDate > startDate) return isSameDay(d, hoverDate);
+    return false;
+  };
+  const clearRange = () => { onChange({ start: '', end: '' }); setSelectingEnd(false); setHoverDate(null); };
+
+  const cells = [];
+  for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  const getDisplayText = () => {
+    if (!startValue) return placeholder;
+    if (!endValue) return `${formatDateDisplay(startValue)} → ...`;
+    const s = parseISO(startValue);
+    const e = parseISO(endValue);
+    if (isSameDay(s, e)) return formatDateDisplay(startValue);
+    if (s.getFullYear() === e.getFullYear()) {
+      if (s.getMonth() === e.getMonth()) return `${s.toLocaleDateString('en-US', { month: 'short' })} ${s.getDate()}–${e.getDate()}, ${s.getFullYear()}`;
+      return `${s.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${e.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${s.getFullYear()}`;
+    }
+    return `${formatDateDisplay(startValue)} – ${formatDateDisplay(endValue)}`;
+  };
+  const durationDays = startDate && endDate ? Math.floor((endDate - startDate) / 86400000) + 1 : 0;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={() => { setOpen(!open); if (!open) setSelectingEnd(!!startValue && !endValue); }}
+        className="w-full bg-slate-900 border border-slate-700 hover:border-slate-600 rounded-lg px-3 py-2 text-left text-white focus:outline-none focus:border-blue-500 flex items-center justify-between">
+        <span className={startValue ? '' : 'text-slate-500'}>{getDisplayText()}</span>
+        <div className="flex items-center gap-1">
+          {startValue && (
+            <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); clearRange(); }}
+              className="text-slate-500 hover:text-red-400 p-0.5 cursor-pointer"><X size={16}/></span>
+          )}
+          <Calendar size={16} className="text-slate-500" />
+        </div>
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-3 w-80">
+          <div className="mb-3 pb-3 border-b border-slate-700 flex items-center justify-between">
+            <span className="text-xs text-slate-400">
+              {!startValue ? 'Click to pick start date' : selectingEnd ? 'Click to pick end date' : `Duration: ${durationDays} day${durationDays !== 1 ? 's' : ''}`}
+            </span>
+            {startValue && (<button type="button" onClick={clearRange} className="text-xs text-slate-500 hover:text-red-400">Reset</button>)}
+          </div>
+          <div className="flex items-center justify-between mb-3">
+            <button type="button" onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))} className="p-1.5 hover:bg-slate-700 rounded text-slate-300"><ChevronLeft size={16}/></button>
+            <div className="flex items-center gap-2">
+              <select value={viewMonth.getMonth()} onChange={(e) => setViewMonth(new Date(viewMonth.getFullYear(), parseInt(e.target.value), 1))} className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-white">
+                {['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => (<option key={m} value={i}>{m}</option>))}
+              </select>
+              <select value={viewMonth.getFullYear()} onChange={(e) => setViewMonth(new Date(parseInt(e.target.value), viewMonth.getMonth(), 1))} className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-white">
+                {Array.from({ length: 21 }, (_, i) => today.getFullYear() - 5 + i).map(y => (<option key={y} value={y}>{y}</option>))}
+              </select>
+            </div>
+            <button type="button" onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))} className="p-1.5 hover:bg-slate-700 rounded text-slate-300"><ChevronRight size={16}/></button>
+          </div>
+          <div className="grid grid-cols-7 gap-1 mb-1">
+            {['S','M','T','W','T','F','S'].map((d, i) => (<div key={i} className="text-center text-xs text-slate-500 font-medium py-1">{d}</div>))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {cells.map((day, i) => {
+              if (day === null) return <div key={i} />;
+              const cellDate = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), day);
+              const isStart = isSameDay(cellDate, startDate);
+              const isEnd = isRangeEnd(cellDate);
+              const isInBetween = isInRange(cellDate);
+              const isTodayCell = isSameDay(cellDate, today);
+              let cls = 'aspect-square text-sm font-medium transition-colors ';
+              if (isStart && isEnd) cls += 'bg-blue-500 text-white rounded';
+              else if (isStart) cls += 'bg-blue-500 text-white rounded-l rounded-r-none';
+              else if (isEnd) cls += 'bg-blue-500 text-white rounded-r rounded-l-none';
+              else if (isInBetween) cls += 'bg-blue-500/30 text-blue-100 rounded-none';
+              else if (isTodayCell) cls += 'bg-slate-700 text-blue-300 hover:bg-slate-600 rounded';
+              else cls += 'text-slate-300 hover:bg-slate-700 rounded';
+              return (
+                <button key={i} type="button" onClick={() => selectDay(day)}
+                  onMouseEnter={() => selectingEnd && setHoverDate(cellDate)}
+                  onMouseLeave={() => setHoverDate(null)}
+                  className={cls}>{day}</button>
+              );
+            })}
+          </div>
+          <div className="flex justify-between mt-3 pt-3 border-t border-slate-700">
+            <button type="button" onClick={() => { const iso = formatISO(today); onChange({ start: iso, end: iso }); setSelectingEnd(false); setOpen(false); }} className="text-xs text-blue-400 hover:text-blue-300 font-medium">Just Today</button>
+            <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-400 hover:text-slate-200">Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============ MAIN APP ============ */
+function App() {
+  const [view, setView] = useState('events');
+  const [events, setEvents] = useState([]);
+  const [currentEvent, setCurrentEvent] = useState(null);
+  const [currentContact, setCurrentContact] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [newContactMetStatus, setNewContactMetStatus] = useState('want');
+
+  useEffect(() => { loadEvents(); }, []);
+
+  const loadEvents = async () => {
+    try {
+      const result = await storage.list('event:');
+      if (result && result.keys) {
+        const loadedEvents = [];
+        for (const key of result.keys) {
+          try {
+            const item = await storage.get(key);
+            if (item) loadedEvents.push(JSON.parse(item.value));
+          } catch (e) {}
+        }
+        loadedEvents.sort((a, b) => new Date(b.date) - new Date(a.date));
+        setEvents(loadedEvents);
+      }
+    } catch (e) {}
+    setLoading(false);
+  };
+
+  const saveEvent = async (event) => {
+    await storage.set(`event:${event.id}`, JSON.stringify(event));
+    await loadEvents();
+    if (currentEvent && currentEvent.id === event.id) setCurrentEvent(event);
+  };
+
+  const deleteEvent = async (eventId) => {
+    await storage.delete(`event:${eventId}`);
+    await loadEvents();
+    setView('events');
+  };
+
+  const saveContact = async (contact) => {
+    const updatedEvent = { ...currentEvent };
+    const existingIndex = updatedEvent.contacts.findIndex(c => c.id === contact.id);
+    if (existingIndex >= 0) updatedEvent.contacts[existingIndex] = contact;
+    else updatedEvent.contacts.push(contact);
+    await saveEvent(updatedEvent);
+    setCurrentContact(contact);
+  };
+
+  const deleteContact = async (contactId) => {
+    const updatedEvent = { ...currentEvent };
+    updatedEvent.contacts = updatedEvent.contacts.filter(c => c.id !== contactId);
+    await saveEvent(updatedEvent);
+    setView('eventDetail');
+  };
+
+  if (loading) return <div className="min-h-screen bg-slate-900 flex items-center justify-center"><Loader size={32} className="text-blue-400 animate-spin" /></div>;
+
+  return (
+    <div className="min-h-screen bg-slate-900 text-slate-100">
+      {view === 'events' && <EventsView events={events} onSelectEvent={(e) => { setCurrentEvent(e); setView('eventDetail'); }} onNewEvent={() => setView('newEvent')} />}
+      {view === 'newEvent' && <NewEventView onBack={() => setView('events')} onSave={async (event) => { await saveEvent(event); setCurrentEvent(event); setView('eventDetail'); }} />}
+      {view === 'eventDetail' && currentEvent && <EventDetailView event={currentEvent} searchQuery={searchQuery} setSearchQuery={setSearchQuery} onBack={() => { setSearchQuery(''); setView('events'); }} onNewContact={(metStatus) => { setNewContactMetStatus(metStatus); setView('newContact'); }} onSelectContact={(c) => { setCurrentContact(c); setView('contactDetail'); }} onDeleteEvent={() => deleteEvent(currentEvent.id)} onEditEvent={() => setView('editEvent')} onDuplicateEvent={() => setView('duplicateEvent')} />}
+      {view === 'editEvent' && currentEvent && <EditEventView event={currentEvent} onBack={() => setView('eventDetail')} onSave={async (updates) => { await saveEvent({ ...currentEvent, ...updates }); setView('eventDetail'); }} />}
+      {view === 'duplicateEvent' && currentEvent && <DuplicateEventView sourceEvent={currentEvent} onBack={() => setView('eventDetail')} onSave={async (newEvent) => { await saveEvent(newEvent); setCurrentEvent(newEvent); setView('eventDetail'); }} />}
+      {view === 'newContact' && currentEvent && <ContactEditView event={currentEvent} contact={null} defaultMetStatus={newContactMetStatus} onBack={() => setView('eventDetail')} onSave={async (contact) => { await saveContact(contact); setView('contactDetail'); }} />}
+      {view === 'contactDetail' && currentContact && <ContactDetailView contact={currentContact} event={currentEvent} onBack={() => setView('eventDetail')} onUpdate={saveContact} onDelete={() => deleteContact(currentContact.id)} />}
+    </div>
+  );
+}
+
+/* ============ EVENTS VIEW ============ */
+function EventsView({ events, onSelectEvent, onNewEvent }) {
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      <header className="py-6 mb-4">
+        <h1 className="text-3xl font-bold text-white flex items-center gap-3"><Calendar size={32} className="text-blue-400" />Events</h1>
+        <p className="text-slate-400 mt-1">Your conferences & meetings</p>
+      </header>
+      <button onClick={onNewEvent} className="w-full mb-4 bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg flex items-center justify-center gap-2"><Plus size={20} />New Event</button>
+      {events.length === 0 ? (
+        <div className="text-center py-12 bg-slate-800 rounded-lg">
+          <Calendar size={48} className="text-slate-600 mx-auto mb-3" />
+          <p className="text-slate-400">No events yet</p>
+          <p className="text-slate-500 text-sm mt-1">Create one to get started</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {events.map(event => (
+            <button key={event.id} onClick={() => onSelectEvent(event)} className="w-full text-left bg-slate-800 hover:bg-slate-750 border border-slate-700 rounded-lg p-4">
+              <div className="flex justify-between items-start">
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold text-white">{event.name}</h3>
+                  {event.location && <p className="text-slate-400 text-sm mt-1">{event.location}</p>}
+                  <p className="text-slate-500 text-sm mt-1">{formatEventDate(event)}</p>
+                </div>
+                <div className="flex items-center gap-1 bg-slate-700 px-2 py-1 rounded text-xs text-slate-300"><Users size={12} />{event.contacts?.length || 0}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============ NEW EVENT VIEW ============ */
+function NewEventView({ onBack, onSave }) {
+  const [name, setName] = useState('');
+  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [endDate, setEndDate] = useState('');
+  const [location, setLocation] = useState('');
+  const [dateError, setDateError] = useState('');
+
+  const handleSave = () => {
+    if (!name.trim() || !startDate) { if (!startDate) setDateError('Please pick at least a start date'); return; }
+    if (endDate && endDate < startDate) { setDateError('End date must be after start date'); return; }
+    const normalizedEnd = endDate && endDate !== startDate ? endDate : '';
+    onSave({ id: `evt_${Date.now()}`, name: name.trim(), date: startDate, endDate: normalizedEnd, location: location.trim(), contacts: [], createdAt: new Date().toISOString() });
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      <header className="py-4 mb-4 flex items-center gap-3">
+        <button onClick={onBack} className="p-2 hover:bg-slate-800 rounded-lg"><ArrowLeft size={20}/></button>
+        <h1 className="text-2xl font-bold text-white">New Event</h1>
+      </header>
+      <div className="space-y-4 bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Event Name *</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., TechCrunch Disrupt 2026" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Event Dates</label>
+          <DateRangePicker startValue={startDate} endValue={endDate} onChange={({ start, end }) => { setStartDate(start); setEndDate(end); setDateError(''); }} placeholder="Pick start date, then end date" />
+          <p className="text-xs text-slate-500 mt-1">Click once for a single-day event, or click again for a range</p>
+        </div>
+        {dateError && <p className="text-sm text-red-400">{dateError}</p>}
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Location</label>
+          <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g., San Francisco, CA" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <button onClick={handleSave} disabled={!name.trim()} className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold py-3 rounded-lg">Create Event</button>
+      </div>
+    </div>
+  );
+}
+
+/* ============ EDIT EVENT VIEW ============ */
+function EditEventView({ event, onBack, onSave }) {
+  const [name, setName] = useState(event.name || '');
+  const [startDate, setStartDate] = useState(event.date || '');
+  const [endDate, setEndDate] = useState(event.endDate || '');
+  const [location, setLocation] = useState(event.location || '');
+  const [dateError, setDateError] = useState('');
+
+  const handleSave = () => {
+    if (!name.trim() || !startDate) { if (!startDate) setDateError('Please pick at least a start date'); return; }
+    if (endDate && endDate < startDate) { setDateError('End date must be after start date'); return; }
+    const normalizedEnd = endDate && endDate !== startDate ? endDate : '';
+    onSave({ name: name.trim(), date: startDate, endDate: normalizedEnd, location: location.trim() });
+  };
+
+  const hasChanges = name.trim() !== (event.name || '') || startDate !== (event.date || '') || endDate !== (event.endDate || '') || location.trim() !== (event.location || '');
+
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      <header className="py-4 mb-4 flex items-center gap-3">
+        <button onClick={onBack} className="p-2 hover:bg-slate-800 rounded-lg"><ArrowLeft size={20}/></button>
+        <h1 className="text-2xl font-bold text-white">Edit Event</h1>
+      </header>
+      <div className="space-y-4 bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Event Name *</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Event Dates</label>
+          <DateRangePicker startValue={startDate} endValue={endDate} onChange={({ start, end }) => { setStartDate(start); setEndDate(end); setDateError(''); }} />
+        </div>
+        {dateError && <p className="text-sm text-red-400">{dateError}</p>}
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Location</label>
+          <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div className="flex gap-2">
+          <button onClick={onBack} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-semibold py-3 rounded-lg">Cancel</button>
+          <button onClick={handleSave} disabled={!name.trim() || !hasChanges} className="flex-1 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold py-3 rounded-lg">Save Changes</button>
+        </div>
+        {event.contacts?.length > 0 && (<p className="text-xs text-slate-500 text-center pt-2 border-t border-slate-700">This event has {event.contacts.length} contact{event.contacts.length !== 1 ? 's' : ''} — they'll stay attached</p>)}
+      </div>
+    </div>
+  );
+}
+
+/* ============ DUPLICATE EVENT VIEW ============ */
+function DuplicateEventView({ sourceEvent, onBack, onSave }) {
+  const smartName = () => {
+    const yearMatch = sourceEvent.name.match(/\b(20\d{2})\b/);
+    if (yearMatch) { const nextYear = parseInt(yearMatch[1]) + 1; return sourceEvent.name.replace(/\b20\d{2}\b/, String(nextYear)); }
+    return sourceEvent.name + ' (Copy)';
+  };
+  const smartDates = () => {
+    if (!sourceEvent.date) return { start: '', end: '' };
+    const s = parseISO(sourceEvent.date);
+    const start = formatISO(new Date(s.getFullYear() + 1, s.getMonth(), s.getDate()));
+    let end = '';
+    if (sourceEvent.endDate) {
+      const e = parseISO(sourceEvent.endDate);
+      end = formatISO(new Date(e.getFullYear() + 1, e.getMonth(), e.getDate()));
+    }
+    return { start, end };
+  };
+  const defaults = smartDates();
+  const [name, setName] = useState(smartName());
+  const [startDate, setStartDate] = useState(defaults.start);
+  const [endDate, setEndDate] = useState(defaults.end);
+  const [location, setLocation] = useState(sourceEvent.location || '');
+  const [dateError, setDateError] = useState('');
+  const [copyContacts, setCopyContacts] = useState(true);
+  const [copyPrepNotes, setCopyPrepNotes] = useState(true);
+  const [copyTags, setCopyTags] = useState(true);
+  const [copyTasks, setCopyTasks] = useState(false);
+  const [copyConversationData, setCopyConversationData] = useState(false);
+  const [markAsMetPreviously, setMarkAsMetPreviously] = useState(true);
+
+  const sourceContactCount = sourceEvent.contacts?.length || 0;
+
+  const handleSave = () => {
+    if (!name.trim() || !startDate) { if (!startDate) setDateError('Please pick at least a start date'); return; }
+    if (endDate && endDate < startDate) { setDateError('End date must be after start date'); return; }
+    let newContacts = [];
+    if (copyContacts && sourceEvent.contacts) {
+      newContacts = sourceEvent.contacts.map(c => {
+        let carriedTags = copyTags ? [...(c.tags || [])] : [];
+        if (markAsMetPreviously && !carriedTags.includes('Met Previously')) carriedTags = ['Met Previously', ...carriedTags];
+        return {
+          ...c,
+          id: `ct_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          prepNotes: copyPrepNotes ? (c.prepNotes || '') : '',
+          tags: carriedTags,
+          tasks: copyTasks ? (c.tasks || []).map(t => ({ ...t, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, done: false })) : [],
+          transcript: copyConversationData ? (c.transcript || '') : '',
+          summary: copyConversationData ? (c.summary || '') : '',
+          manualNotes: copyConversationData ? (c.manualNotes || '') : '',
+          metStatus: 'want',
+          previouslyMetAt: c.previouslyMetAt || sourceEvent.name,
+          createdAt: new Date().toISOString(),
+        };
+      });
+    }
+    const normalizedEnd = endDate && endDate !== startDate ? endDate : '';
+    onSave({ id: `evt_${Date.now()}`, name: name.trim(), date: startDate, endDate: normalizedEnd, location: location.trim(), contacts: newContacts, createdAt: new Date().toISOString(), duplicatedFrom: sourceEvent.id });
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      <header className="py-4 mb-4 flex items-center gap-3">
+        <button onClick={onBack} className="p-2 hover:bg-slate-800 rounded-lg"><ArrowLeft size={20}/></button>
+        <h1 className="text-2xl font-bold text-white">Duplicate Event</h1>
+      </header>
+      <div className="bg-blue-900/20 border border-blue-700/40 rounded-lg p-3 mb-4 flex items-start gap-2">
+        <CopyPlus size={16} className="text-blue-400 flex-shrink-0 mt-0.5" />
+        <p className="text-sm text-blue-200">Creating a copy of <span className="font-medium">{sourceEvent.name}</span>{sourceContactCount > 0 && ` with ${sourceContactCount} contact${sourceContactCount !== 1 ? 's' : ''}`}</p>
+      </div>
+      <div className="space-y-4 bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Event Name *</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">New Event Dates</label>
+          <DateRangePicker startValue={startDate} endValue={endDate} onChange={({ start, end }) => { setStartDate(start); setEndDate(end); setDateError(''); }} />
+          <p className="text-xs text-slate-500 mt-1">Defaulted to one year after the original</p>
+        </div>
+        {dateError && <p className="text-sm text-red-400">{dateError}</p>}
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Location</label>
+          <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        {sourceContactCount > 0 && (
+          <div className="pt-2 border-t border-slate-700">
+            <p className="text-sm font-medium text-slate-300 mb-3">What to carry over</p>
+            <CopyOption checked={copyContacts} onChange={setCopyContacts} title="Contact list" subtitle={`All ${sourceContactCount} contact${sourceContactCount !== 1 ? 's' : ''} (name, company, email, phone, photo)`} />
+            {copyContacts && (
+              <div className="ml-7 mt-1 space-y-1 pl-3 border-l-2 border-slate-700">
+                <CopyOption checked={markAsMetPreviously} onChange={setMarkAsMetPreviously} title="Auto-tag as 'Met Previously'" subtitle="Easily spot returning contacts vs. new ones at the event" compact featured />
+                <CopyOption checked={copyPrepNotes} onChange={setCopyPrepNotes} title="Prep notes" subtitle="Background info you'd prepared about each contact" compact />
+                <CopyOption checked={copyTags} onChange={setCopyTags} title="Tags" subtitle="Hot Lead, Investor, etc." compact />
+                <CopyOption checked={copyTasks} onChange={setCopyTasks} title="Follow-up tasks" subtitle="Will be reset to incomplete" compact />
+                <CopyOption checked={copyConversationData} onChange={setCopyConversationData} title="Meeting notes & transcripts" subtitle="Notes, summaries, and recordings from past conversations" compact warning={copyConversationData} />
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex gap-2 pt-2">
+          <button onClick={onBack} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-semibold py-3 rounded-lg">Cancel</button>
+          <button onClick={handleSave} disabled={!name.trim()} className="flex-1 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold py-3 rounded-lg">Create Copy</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CopyOption({ checked, onChange, title, subtitle, compact = false, warning = false, featured = false }) {
+  const bgClass = featured ? 'bg-teal-900/20 hover:bg-teal-900/30 border border-teal-700/40' : compact ? '' : 'bg-slate-900/30';
+  return (
+    <label className={`flex items-start gap-3 p-2 rounded-lg cursor-pointer ${bgClass} ${!featured ? 'hover:bg-slate-900/50' : ''}`}>
+      <button type="button" onClick={() => onChange(!checked)} className="mt-0.5 flex-shrink-0">
+        {checked ? (<div className={`w-5 h-5 rounded flex items-center justify-center ${featured ? 'bg-teal-500' : 'bg-blue-500'}`}><Check size={14} className="text-white"/></div>) : (<div className="w-5 h-5 rounded border-2 border-slate-600" />)}
+      </button>
+      <div className="flex-1 min-w-0" onClick={() => onChange(!checked)}>
+        <p className={`${compact ? 'text-sm' : 'text-sm font-medium'} ${featured ? 'text-teal-100 font-medium' : 'text-slate-200'}`}>{featured && '✨ '}{title}</p>
+        <p className={`text-xs mt-0.5 ${warning ? 'text-amber-400' : featured ? 'text-teal-300/80' : 'text-slate-500'}`}>{warning && '⚠ '}{subtitle}</p>
+      </div>
+    </label>
+  );
+}
+
+/* ============ EVENT DETAIL VIEW ============ */
+function EventDetailView({ event, searchQuery, setSearchQuery, onBack, onNewContact, onSelectContact, onDeleteEvent, onEditEvent, onDuplicateEvent }) {
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const [activeTagFilter, setActiveTagFilter] = useState('');
+  const [activeTab, setActiveTab] = useState('want');
+
+  const isMet = (c) => {
+    if (c.metStatus === 'met') return true;
+    if (c.metStatus === 'want') return false;
+    return !!(c.manualNotes?.trim() || c.transcript?.trim() || c.summary?.trim() || c.tasks?.length);
+  };
+
+  const allContacts = event.contacts || [];
+  const wantContacts = allContacts.filter(c => !isMet(c));
+  const metContacts = allContacts.filter(c => isMet(c));
+  const allTags = Array.from(new Set(allContacts.flatMap(c => c.tags || []))).sort();
+  const tabContacts = activeTab === 'met' ? metContacts : wantContacts;
+
+  const filteredContacts = tabContacts.filter(c => {
+    const q = searchQuery.toLowerCase();
+    const matchesQuery = !q || c.name?.toLowerCase().includes(q) || c.company?.toLowerCase().includes(q) || c.position?.toLowerCase().includes(q) || (c.tags || []).some(t => t.toLowerCase().includes(q));
+    const matchesTag = !activeTagFilter || (c.tags || []).includes(activeTagFilter);
+    return matchesQuery && matchesTag;
+  });
+
+  const exportCSV = () => {
+    const contacts = event.contacts || [];
+    const headers = ['Name', 'Status', 'Position', 'Company', 'Email', 'Phone', 'Tags', 'Prep Notes', 'Meeting Notes', 'Summary', 'Pending Tasks', 'Completed Tasks'];
+    const rows = contacts.map(c => [
+      c.name || '', isMet(c) ? 'Met' : 'Want to Meet', c.position || '', c.company || '', c.email || '', c.phone || '',
+      (c.tags || []).join('; '), c.prepNotes || '', c.manualNotes || '', c.summary || '',
+      (c.tasks || []).filter(t => !t.done).map(t => t.text + (t.dueDate ? ` (due ${t.dueDate})` : '')).join('; '),
+      (c.tasks || []).filter(t => t.done).map(t => t.text).join('; '),
+    ]);
+    const csvContent = [headers, ...rows].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${event.name.replace(/[^a-z0-9]/gi, '_')}_contacts.csv`);
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      <header className="py-4 mb-4">
+        <div className="flex items-center gap-2 mb-2">
+          <button onClick={onBack} className="p-2 hover:bg-slate-800 rounded-lg"><ArrowLeft size={20}/></button>
+          <h1 className="text-2xl font-bold text-white flex-1 truncate">{event.name}</h1>
+          <button onClick={onDuplicateEvent} className="p-2 hover:bg-slate-800 rounded-lg text-slate-300" title="Duplicate event"><CopyPlus size={20}/></button>
+          <button onClick={onEditEvent} className="p-2 hover:bg-slate-800 rounded-lg text-slate-300" title="Edit event"><Edit2 size={20}/></button>
+          <button onClick={() => setShowConfirmDelete(true)} className="p-2 hover:bg-red-500/20 text-red-400 rounded-lg" title="Delete event"><Trash2 size={20}/></button>
+        </div>
+        <div className="ml-11 text-sm text-slate-400">{formatEventDate(event)}{event.location && ` · ${event.location}`}</div>
+      </header>
+      {showConfirmDelete && (
+        <div className="bg-red-900/30 border border-red-700 rounded-lg p-4 mb-4">
+          <p className="text-sm text-red-200 mb-3">Delete this event and all its contacts? This cannot be undone.</p>
+          <div className="flex gap-2">
+            <button onClick={onDeleteEvent} className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded text-sm font-semibold">Yes, Delete</button>
+            <button onClick={() => setShowConfirmDelete(false)} className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded text-sm">Cancel</button>
+          </div>
+        </div>
+      )}
+      <div className="flex bg-slate-800 rounded-lg p-1 mb-4 border border-slate-700">
+        <button onClick={() => setActiveTab('want')} className={`flex-1 py-2 px-3 rounded-md text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${activeTab === 'want' ? 'bg-blue-500 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+          <Users size={16}/>Want to Meet
+          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === 'want' ? 'bg-blue-600/60 text-white' : 'bg-slate-700 text-slate-400'}`}>{wantContacts.length}</span>
+        </button>
+        <button onClick={() => setActiveTab('met')} className={`flex-1 py-2 px-3 rounded-md text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${activeTab === 'met' ? 'bg-green-500 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+          <Check size={16}/>Met
+          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === 'met' ? 'bg-green-600/60 text-white' : 'bg-slate-700 text-slate-400'}`}>{metContacts.length}</span>
+        </button>
+      </div>
+      <div className="flex gap-2 mb-4">
+        <button onClick={() => onNewContact(activeTab)} className={`flex-1 font-semibold py-3 px-4 rounded-lg flex items-center justify-center gap-2 text-white ${activeTab === 'met' ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-500 hover:bg-blue-600'}`}>
+          <Plus size={20}/>{activeTab === 'met' ? 'Add Someone Met' : 'Add Prep Contact'}
+        </button>
+        {allContacts.length > 0 && (<button onClick={exportCSV} className="bg-slate-700 hover:bg-slate-600 text-white font-semibold py-3 px-4 rounded-lg flex items-center justify-center gap-2" title="Export to CSV"><Download size={20}/>CSV</button>)}
+      </div>
+      {allContacts.length > 0 && (
+        <div className="relative mb-3">
+          <Search size={16} className="text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search by name, company, or tag..." className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+        </div>
+      )}
+      {allTags.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-4 items-center">
+          <span className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1"><Tag size={12}/>Filter:</span>
+          <button onClick={() => setActiveTagFilter('')} className={`px-2.5 py-1 rounded-full border text-xs font-medium ${!activeTagFilter ? 'bg-blue-500/30 text-blue-200 border-blue-500/60' : 'bg-slate-800 text-slate-400 border-slate-700 hover:border-slate-600'}`}>All</button>
+          {allTags.map(tag => (
+            <button key={tag} onClick={() => setActiveTagFilter(activeTagFilter === tag ? '' : tag)} className={`px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${activeTagFilter === tag ? getTagColor(tag) + ' ring-2 ring-offset-1 ring-offset-slate-900 ring-current' : getTagColor(tag) + ' opacity-60 hover:opacity-100'}`}>{tag}</button>
+          ))}
+        </div>
+      )}
+      {filteredContacts.length === 0 ? (
+        <div className="text-center py-12 bg-slate-800 rounded-lg">
+          {activeTab === 'met' ? <Check size={48} className="text-slate-600 mx-auto mb-3" /> : <Users size={48} className="text-slate-600 mx-auto mb-3" />}
+          <p className="text-slate-400">{tabContacts.length === 0 ? (activeTab === 'met' ? 'No one marked as met yet' : 'No prep contacts yet') : 'No matches found'}</p>
+          <p className="text-slate-500 text-sm mt-1">{tabContacts.length === 0 ? (activeTab === 'met' ? 'Contacts move here automatically once you add notes' : 'Add people you want to meet before the event') : 'Try a different search'}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3">
+          {filteredContacts.map(contact => (<ContactCard key={contact.id} contact={contact} onClick={() => onSelectContact(contact)} isMet={isMet(contact)} />))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ContactCard({ contact, onClick, isMet }) {
+  const pendingTasks = (contact.tasks || []).filter(t => !t.done).length;
+  return (
+    <button onClick={onClick} className="w-full text-left bg-slate-800 hover:bg-slate-750 border border-slate-700 rounded-lg p-4 flex gap-3 items-center">
+      <div className="relative flex-shrink-0">
+        {contact.photo ? (<img src={contact.photo} alt={contact.name} className="w-14 h-14 rounded-full object-cover" />) : (<div className="w-14 h-14 rounded-full bg-slate-700 flex items-center justify-center"><span className="text-lg font-semibold text-slate-300">{contact.name ? contact.name.charAt(0).toUpperCase() : '?'}</span></div>)}
+        {isMet && (<div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-green-500 border-2 border-slate-800 flex items-center justify-center"><Check size={12} className="text-white"/></div>)}
+      </div>
+      <div className="flex-1 min-w-0">
+        <h3 className="font-semibold text-white truncate">{contact.name || 'Unnamed'}</h3>
+        {(contact.position || contact.company) && (<p className="text-sm text-slate-400 truncate">{[contact.position, contact.company].filter(Boolean).join(' · ')}</p>)}
+        {contact.tags?.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-1.5">
+            {contact.tags.slice(0, 3).map(tag => (<span key={tag} className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-medium ${getTagColor(tag)}`}>{tag}</span>))}
+            {contact.tags.length > 3 && (<span className="text-[10px] text-slate-500 self-center">+{contact.tags.length - 3}</span>)}
+          </div>
+        )}
+        <div className="flex gap-3 mt-1 text-xs text-slate-500">
+          {(contact.summary || contact.manualNotes) && <span className="flex items-center gap-1"><FileText size={12}/>Notes</span>}
+          {pendingTasks > 0 && (<span className="flex items-center gap-1 text-amber-400"><CheckSquare size={12}/>{pendingTasks} task{pendingTasks !== 1 ? 's' : ''}</span>)}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+/* ============ CONTACT EDIT VIEW ============ */
+function ContactEditView({ event, contact, onBack, onSave, defaultMetStatus = 'want' }) {
+  const [name, setName] = useState(contact?.name || '');
+  const [position, setPosition] = useState(contact?.position || '');
+  const [company, setCompany] = useState(contact?.company || '');
+  const [email, setEmail] = useState(contact?.email || '');
+  const [phone, setPhone] = useState(contact?.phone || '');
+  const [prepNotes, setPrepNotes] = useState(contact?.prepNotes || '');
+  const [photo, setPhoto] = useState(contact?.photo || '');
+  const fileInputRef = useRef(null);
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => setPhoto(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = () => {
+    if (!name.trim()) return;
+    onSave({
+      id: contact?.id || `ct_${Date.now()}`,
+      name: name.trim(), position: position.trim(), company: company.trim(),
+      email: email.trim(), phone: phone.trim(), prepNotes: prepNotes.trim(), photo,
+      transcript: contact?.transcript || '', summary: contact?.summary || '',
+      tasks: contact?.tasks || [], manualNotes: contact?.manualNotes || '',
+      tags: contact?.tags || [], metStatus: contact?.metStatus || defaultMetStatus,
+      createdAt: contact?.createdAt || new Date().toISOString(),
+    });
+  };
+
+  const Field = ({ label, value, setValue, placeholder, type = 'text' }) => (
+    <div>
+      <label className="block text-sm font-medium text-slate-300 mb-1">{label}</label>
+      <input type={type} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
+    </div>
+  );
+
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      <header className="py-4 mb-4 flex items-center gap-3">
+        <button onClick={onBack} className="p-2 hover:bg-slate-800 rounded-lg"><ArrowLeft size={20}/></button>
+        <h1 className="text-2xl font-bold text-white">{contact ? 'Edit Contact' : 'New Contact'}</h1>
+      </header>
+      <div className="space-y-4 bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <div className="flex items-center gap-4">
+          {photo ? (<img src={photo} alt="Contact" className="w-20 h-20 rounded-full object-cover" />) : (<div className="w-20 h-20 rounded-full bg-slate-700 flex items-center justify-center"><Camera size={28} className="text-slate-400"/></div>)}
+          <div className="flex-1">
+            <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoUpload} className="hidden" />
+            <button onClick={() => fileInputRef.current?.click()} className="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2"><Camera size={16}/>{photo ? 'Change Photo' : 'Add Photo'}</button>
+            {photo && (<button onClick={() => setPhoto('')} className="ml-2 text-sm text-red-400 hover:text-red-300">Remove</button>)}
+          </div>
+        </div>
+        <Field label="Name *" value={name} setValue={setName} placeholder="Full name" />
+        <Field label="Position" value={position} setValue={setPosition} placeholder="e.g., VP of Engineering" />
+        <Field label="Company" value={company} setValue={setCompany} placeholder="e.g., Acme Corp" />
+        <Field label="Email" value={email} setValue={setEmail} placeholder="name@company.com" type="email" />
+        <Field label="Phone" value={phone} setValue={setPhone} placeholder="+1 555 123 4567" type="tel" />
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1">Prep Notes</label>
+          <textarea value={prepNotes} onChange={(e) => setPrepNotes(e.target.value)} placeholder="Background info, topics to discuss..." rows={4} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 resize-none" />
+        </div>
+        <button onClick={handleSave} disabled={!name.trim()} className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold py-3 rounded-lg">Save Contact</button>
+      </div>
+    </div>
+  );
+}
+
+/* ============ CONTACT DETAIL VIEW ============ */
+function ContactDetailView({ contact, event, onBack, onUpdate, onDelete }) {
+  const [editMode, setEditMode] = useState(false);
+  const [transcript, setTranscript] = useState(contact.transcript || '');
+  const [summary, setSummary] = useState(contact.summary || '');
+  const [isListening, setIsListening] = useState(false);
+  const [tasks, setTasks] = useState(contact.tasks || []);
+  const [manualNotes, setManualNotes] = useState(contact.manualNotes || '');
+  const [notesSaved, setNotesSaved] = useState(false);
+  const [tags, setTags] = useState(contact.tags || []);
+  const [showTagPicker, setShowTagPicker] = useState(false);
+  const [newTagText, setNewTagText] = useState('');
+  const [newTaskText, setNewTaskText] = useState('');
+  const [newTaskDue, setNewTaskDue] = useState('');
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [speechError, setSpeechError] = useState('');
+
+  const recognitionRef = useRef(null);
+  const finalTranscriptRef = useRef(contact.transcript || '');
+
+  useEffect(() => {
+    setTranscript(contact.transcript || '');
+    setSummary(contact.summary || '');
+    setTasks(contact.tasks || []);
+    setManualNotes(contact.manualNotes || '');
+    setTags(contact.tags || []);
+    finalTranscriptRef.current = contact.transcript || '';
+  }, [contact.id]);
+
+  useEffect(() => {
+    if (manualNotes === (contact.manualNotes || '')) return;
+    const timer = setTimeout(() => {
+      onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks, manualNotes, tags });
+      setNotesSaved(true);
+      setTimeout(() => setNotesSaved(false), 1500);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [manualNotes]);
+
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+    recognition.onresult = (event) => {
+      let interim = ''; let final = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const chunk = event.results[i][0].transcript;
+        if (event.results[i].isFinal) final += chunk + ' '; else interim += chunk;
+      }
+      if (final) finalTranscriptRef.current += final;
+      setTranscript(finalTranscriptRef.current + interim);
+    };
+    recognition.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setSpeechError('Microphone permission denied. Enable it in browser settings.');
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') setSpeechError(`Speech error: ${e.error}`);
+      setIsListening(false);
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current?.shouldListen) { try { recognition.start(); } catch (e) { setIsListening(false); } }
+      else setIsListening(false);
+    };
+    recognitionRef.current = recognition;
+    recognitionRef.current.shouldListen = false;
+    return () => { if (recognitionRef.current) { recognitionRef.current.shouldListen = false; try { recognitionRef.current.stop(); } catch (e) {} } };
+  }, []);
+
+  const toggleListening = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { setSpeechError('Speech recognition not supported in this browser. Try Chrome or Safari.'); return; }
+    if (isListening) {
+      recognitionRef.current.shouldListen = false;
+      try { recognitionRef.current.stop(); } catch (e) {}
+      setIsListening(false);
+      onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks, manualNotes, tags });
+    } else {
+      setSpeechError('');
+      recognitionRef.current.shouldListen = true;
+      try { recognitionRef.current.start(); setIsListening(true); }
+      catch (e) { setSpeechError('Could not start recording. ' + e.message); }
+    }
+  };
+
+  const addTag = (tagName) => {
+    const cleaned = tagName.trim();
+    if (!cleaned || tags.includes(cleaned)) return;
+    const newTags = [...tags, cleaned];
+    setTags(newTags);
+    onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks, manualNotes, tags: newTags });
+  };
+  const removeTag = (tagName) => {
+    const newTags = tags.filter(t => t !== tagName);
+    setTags(newTags);
+    onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks, manualNotes, tags: newTags });
+  };
+  const handleCustomTag = () => { if (!newTagText.trim()) return; addTag(newTagText); setNewTagText(''); };
+
+  const addTask = () => {
+    if (!newTaskText.trim()) return;
+    const newTasks = [...tasks, { id: `task_${Date.now()}`, text: newTaskText.trim(), dueDate: newTaskDue, done: false, createdAt: new Date().toISOString() }];
+    setTasks(newTasks); setNewTaskText(''); setNewTaskDue('');
+    onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks: newTasks, manualNotes, tags });
+  };
+  const toggleTask = (taskId) => {
+    const newTasks = tasks.map(t => t.id === taskId ? { ...t, done: !t.done } : t);
+    setTasks(newTasks);
+    onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks: newTasks, manualNotes, tags });
+  };
+  const deleteTask = (taskId) => {
+    const newTasks = tasks.filter(t => t.id !== taskId);
+    setTasks(newTasks);
+    onUpdate({ ...contact, transcript: finalTranscriptRef.current, summary, tasks: newTasks, manualNotes, tags });
+  };
+  const clearTranscript = () => {
+    finalTranscriptRef.current = '';
+    setTranscript(''); setSummary(''); setShowClearConfirm(false);
+    onUpdate({ ...contact, transcript: '', summary: '', tasks, manualNotes, tags });
+  };
+
+  const isMetComputed = contact.metStatus === 'met' || (contact.metStatus !== 'want' && (contact.manualNotes?.trim() || contact.transcript?.trim() || contact.summary?.trim() || contact.tasks?.length));
+
+  if (editMode) {
+    return <ContactEditView event={event} contact={contact} onBack={() => setEditMode(false)} onSave={async (updated) => { await onUpdate(updated); setEditMode(false); }} />;
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto p-4 pb-24">
+      <header className="py-4 mb-4 flex items-center gap-2">
+        <button onClick={onBack} className="p-2 hover:bg-slate-800 rounded-lg"><ArrowLeft size={20}/></button>
+        <h1 className="text-xl font-bold text-white flex-1 truncate">{contact.name}</h1>
+        <button onClick={() => setEditMode(true)} className="p-2 hover:bg-slate-800 rounded-lg text-slate-300" title="Edit"><Edit2 size={20}/></button>
+        <button onClick={() => setShowConfirmDelete(true)} className="p-2 hover:bg-red-500/20 text-red-400 rounded-lg" title="Delete"><Trash2 size={20}/></button>
+      </header>
+      {showConfirmDelete && (
+        <div className="bg-red-900/30 border border-red-700 rounded-lg p-4 mb-4">
+          <p className="text-sm text-red-200 mb-3">Delete this contact?</p>
+          <div className="flex gap-2">
+            <button onClick={onDelete} className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded text-sm font-semibold">Yes, Delete</button>
+            <button onClick={() => setShowConfirmDelete(false)} className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded text-sm">Cancel</button>
+          </div>
+        </div>
+      )}
+      <div className="bg-slate-800 border border-slate-700 rounded-lg p-4 mb-4">
+        <div className="flex gap-4 items-center mb-3">
+          {contact.photo ? (<img src={contact.photo} alt={contact.name} className="w-16 h-16 rounded-full object-cover" />) : (<div className="w-16 h-16 rounded-full bg-slate-700 flex items-center justify-center"><span className="text-xl font-semibold text-slate-300">{contact.name.charAt(0).toUpperCase()}</span></div>)}
+          <div className="flex-1 min-w-0">
+            {(contact.position || contact.company) && (<div className="flex items-center gap-1 text-slate-300 text-sm"><Briefcase size={12} className="flex-shrink-0" /><span className="truncate">{[contact.position, contact.company].filter(Boolean).join(' · ')}</span></div>)}
+            {contact.email && (<a href={`mailto:${contact.email}`} className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-sm mt-1"><Mail size={12} className="flex-shrink-0"/><span className="truncate">{contact.email}</span></a>)}
+            {contact.phone && (<a href={`tel:${contact.phone}`} className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-sm mt-1"><Phone size={12} className="flex-shrink-0"/>{contact.phone}</a>)}
+          </div>
+        </div>
+        <button onClick={() => onUpdate({ ...contact, metStatus: isMetComputed ? 'want' : 'met' })} className={`w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold ${isMetComputed ? 'bg-green-500/20 text-green-300 border border-green-500/40 hover:bg-green-500/30' : 'bg-slate-700 text-slate-300 border border-slate-600 hover:bg-slate-600'}`}>
+          {isMetComputed ? (<><Check size={16}/>Met — tap to move back to "Want to Meet"</>) : (<><Users size={16}/>Want to Meet — tap to mark as Met</>)}
+        </button>
+        {contact.prepNotes && (<div className="bg-slate-900 rounded-lg p-3 mt-3"><div className="text-xs font-semibold text-slate-400 uppercase mb-1">Prep Notes</div><p className="text-sm text-slate-200 whitespace-pre-wrap">{contact.prepNotes}</p></div>)}
+        {contact.previouslyMetAt && (<div className="mt-3 flex items-center gap-2 text-xs text-teal-300 bg-teal-900/20 border border-teal-700/40 rounded-lg px-3 py-2"><Users size={14} className="flex-shrink-0"/><span>Previously met at <span className="font-medium">{contact.previouslyMetAt}</span></span></div>)}
+      </div>
+
+      <div className="bg-slate-800 border border-slate-700 rounded-lg p-4 mb-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide flex items-center gap-2"><Tag size={16}/>Tags</h2>
+          <button onClick={() => setShowTagPicker(!showTagPicker)} className="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded flex items-center gap-1.5">
+            {showTagPicker ? <><X size={12}/>Close</> : <><Plus size={12}/>Add Tag</>}
+          </button>
+        </div>
+        {tags.length > 0 ? (
+          <div className="flex flex-wrap gap-2 mb-2">
+            {tags.map(tag => (<span key={tag} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-medium ${getTagColor(tag)}`}>{tag}<button onClick={() => removeTag(tag)} className="hover:opacity-70 ml-0.5"><X size={12}/></button></span>))}
+          </div>
+        ) : (!showTagPicker && <p className="text-xs text-slate-500">No tags yet</p>)}
+        {showTagPicker && (
+          <div className="mt-3 bg-slate-900 rounded-lg p-3 border border-slate-700">
+            <p className="text-xs text-slate-400 mb-2 uppercase tracking-wide">Quick Tags</p>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {TAG_PALETTE.filter(t => !tags.includes(t.name)).map(tag => (<button key={tag.name} onClick={() => addTag(tag.name)} className={`px-2.5 py-1 rounded-full border text-xs font-medium hover:opacity-80 ${TAG_COLORS[tag.color]}`}>+ {tag.name}</button>))}
+            </div>
+            <p className="text-xs text-slate-400 mb-2 uppercase tracking-wide">Custom Tag</p>
+            <div className="flex gap-2">
+              <input type="text" value={newTagText} onChange={(e) => setNewTagText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleCustomTag()} placeholder="e.g., Needs Demo" className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-blue-500" />
+              <button onClick={handleCustomTag} disabled={!newTagText.trim()} className="bg-blue-500 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold">Add</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-slate-800 border border-slate-700 rounded-lg p-4 mb-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide flex items-center gap-2"><Edit2 size={16}/>Notes</h2>
+          {notesSaved && (<span className="text-xs text-green-400 flex items-center gap-1"><Check size={12}/>Saved</span>)}
+        </div>
+        <textarea value={manualNotes} onChange={(e) => setManualNotes(e.target.value)} placeholder="Type notes from your conversation..." rows={5} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500 resize-y" />
+      </div>
+
+      <div className="bg-slate-800 border border-slate-700 rounded-lg p-4 mb-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide flex items-center gap-2"><Mic size={16}/>Conversation</h2>
+          {transcript && (<button onClick={() => setShowClearConfirm(true)} className="text-xs text-slate-500 hover:text-red-400">Clear</button>)}
+        </div>
+        {showClearConfirm && (
+          <div className="bg-red-900/30 border border-red-700 rounded-lg p-3 mb-3">
+            <p className="text-sm text-red-200 mb-2">Clear transcript?</p>
+            <div className="flex gap-2">
+              <button onClick={clearTranscript} className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-sm font-semibold">Yes, Clear</button>
+              <button onClick={() => setShowClearConfirm(false)} className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded text-sm">Cancel</button>
+            </div>
+          </div>
+        )}
+        <button onClick={toggleListening} className={`w-full font-semibold py-3 rounded-lg flex items-center justify-center gap-2 ${isListening ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse' : 'bg-slate-700 hover:bg-slate-600 text-white'}`}>
+          {isListening ? <><MicOff size={20}/>Stop Recording</> : <><Mic size={20}/>Start Recording</>}
+        </button>
+        {speechError && (<div className="mt-2 text-sm text-red-400 bg-red-900/30 p-2 rounded">{speechError}</div>)}
+        {transcript && (<div className="mt-3 bg-slate-900 rounded-lg p-3 max-h-48 overflow-y-auto"><p className="text-sm text-slate-300 whitespace-pre-wrap">{transcript}</p></div>)}
+      </div>
+
+      {summary && (
+        <div className="bg-slate-800 border border-slate-700 rounded-lg p-4 mb-4">
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide mb-3 flex items-center gap-2"><FileText size={16}/>Summary</h2>
+          <div className="bg-slate-900 rounded-lg p-3"><p className="text-sm text-slate-200 whitespace-pre-wrap">{summary}</p></div>
+        </div>
+      )}
+
+      <div className="bg-slate-800 border border-slate-700 rounded-lg p-4">
+        <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide mb-3 flex items-center gap-2">
+          <CheckSquare size={16}/>Follow-up Tasks
+          {tasks.filter(t => !t.done).length > 0 && (<span className="bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded text-xs">{tasks.filter(t => !t.done).length} pending</span>)}
+        </h2>
+        <div className="flex flex-col sm:flex-row gap-2 mb-3">
+          <input type="text" value={newTaskText} onChange={(e) => setNewTaskText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTask()} placeholder="Add a follow-up task..." className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500" />
+          <div className="sm:w-44"><DatePicker value={newTaskDue} onChange={setNewTaskDue} placeholder="Due date" allowClear showPresets /></div>
+          <button onClick={addTask} disabled={!newTaskText.trim()} className="bg-blue-500 hover:bg-blue-600 disabled:bg-slate-700 disabled:text-slate-500 text-white px-4 py-2 rounded-lg font-semibold text-sm">Add</button>
+        </div>
+        {tasks.length === 0 ? (<p className="text-slate-500 text-sm text-center py-4">No follow-up tasks yet</p>) : (
+          <div className="space-y-1">
+            {tasks.map(task => (
+              <div key={task.id} className={`flex items-start gap-2 p-2 rounded-lg hover:bg-slate-900/50 group ${task.done ? 'opacity-50' : ''}`}>
+                <button onClick={() => toggleTask(task.id)} className="mt-0.5 flex-shrink-0">
+                  {task.done ? <Check size={20} className="text-green-400"/> : <Square size={20} className="text-slate-500"/>}
+                </button>
+                <div className="flex-1 min-w-0">
+                  <p className={`text-sm text-slate-200 ${task.done ? 'line-through' : ''}`}>{task.text}</p>
+                  {task.dueDate && (<p className="text-xs text-slate-500 mt-0.5">Due: {new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>)}
+                </div>
+                <button onClick={() => deleteTask(task.id)} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400"><X size={16}/></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
